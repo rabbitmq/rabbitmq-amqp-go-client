@@ -34,6 +34,12 @@ type featuresAvailable struct {
 	isTanzu    bool
 }
 
+// isDeferralTokenSupported reports whether deferral tokens (x-opt-deferral-token,
+// DeliveryContext.Defer) are supported: RabbitMQ 4.4 or later, on quorum queues.
+func (f *featuresAvailable) isDeferralTokenSupported() bool {
+	return f != nil && f.is44rMore
+}
+
 func newFeaturesAvailable() *featuresAvailable {
 	return &featuresAvailable{}
 }

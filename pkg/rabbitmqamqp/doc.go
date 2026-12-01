@@ -49,6 +49,7 @@
 //   - [Reject with Reason] — Rejecting messages with a reason (RabbitMQ 4.3+).
 //   - [Quorum Queue Delayed Retry] — Delayed redelivery on quorum queues (RabbitMQ 4.3+).
 //   - [Quorum Queue Delayed Retry per Message] — Per-message delivery time override (RabbitMQ 4.3+).
+//   - [Quorum Queue Defer] — Deferral tokens with Defer / DeferAt (RabbitMQ 4.4+, experimental).
 //   - [Quorum Queue SAC Notification] — Single-active-consumer state notifications (RabbitMQ 4.3+).
 //   - [JMS Queue] — Using JMS queues (Tanzu RabbitMQ 4.3+).
 //   - [Delayed Queue] — Using delayed queues (Tanzu RabbitMQ 4.x+).
@@ -75,6 +76,7 @@
 // [Reject with Reason]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/rejected_by_reason
 // [Quorum Queue Delayed Retry]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/qq_delayed_retry
 // [Quorum Queue Delayed Retry per Message]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/qq_delayed_retry_delivery_time
+// [Quorum Queue Defer]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/qq_defer
 // [Quorum Queue SAC Notification]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/qq_single_active_notification
 // [JMS Queue]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/jms_queue
 // [Delayed Queue]: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/delayed_queue

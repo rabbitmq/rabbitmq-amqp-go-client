@@ -23,6 +23,12 @@ type IDeliveryContext interface {
 	RequeueWithAnnotations(ctx context.Context, annotations amqp.Annotations) error
 	RequeueWithAnnotationsAndDeliveryFailed(ctx context.Context, annotations amqp.Annotations, deliveryFailed bool) error // default true
 	DelayRetry(ctx context.Context, delay time.Duration, deliveryFailed bool) error
+	// Defer requeues the message after delay and parks it under a deferral token (RabbitMQ 4.4+, quorum queues).
+	// Experimental API, subject to change.
+	Defer(ctx context.Context, deferralToken string, delay time.Duration) error
+	// DeferAt requeues the message at deliveryTime and parks it under a deferral token (RabbitMQ 4.4+, quorum queues).
+	// Experimental API, subject to change.
+	DeferAt(ctx context.Context, deferralToken string, deliveryTime time.Time) error
 }
 
 // DeliveryContext holds the receiver and message for a single AMQP delivery.
@@ -33,6 +39,8 @@ type DeliveryContext struct {
 	message          *amqp.Message
 	metricsCollector MetricsCollector
 	consumeCtx       ConsumeContext // For OTEL semantic convention attributes
+	// deferralSupported is true when the broker supports deferral tokens (RabbitMQ 4.4+).
+	deferralSupported bool
 }
 
 // Message returns the received AMQP message.
@@ -198,6 +206,90 @@ func (dc *DeliveryContext) DelayRetry(ctx context.Context, delay time.Duration, 
 	return dc.RequeueWithAnnotationsAndDeliveryFailed(ctx, annotations, deliveryFailed)
 }
 
+// Defer requeues the message for redelivery after delay and parks it under a deferral token.
+// It maps to modified{delivery-failed=false, undeliverable-here=false} with the
+// x-opt-delivery-time annotation set to now+delay and the x-opt-deferral-token annotation set
+// to deferralToken. The token is honoured only because a delivery time is also set, so delay
+// must be greater than zero. The message becomes available at its delivery time even if the
+// token is never claimed, and the token is readable on the redelivered message
+// through its x-opt-deferral-token annotation.
+//
+// Only quorum queues support deferral tokens. It requires RabbitMQ 4.4 or later, otherwise
+// ErrDeferralNotSupported is returned.
+// Invalid arguments (ErrInvalidDeferralToken, ErrInvalidDeferralTime) are returned before the
+// message is settled, so it can still be settled afterwards.
+//
+// This is an experimental API, subject to change.
+func (dc *DeliveryContext) Defer(ctx context.Context, deferralToken string, delay time.Duration) error {
+	annotations, err := buildDeferralAnnotations(dc.deferralSupported, deferralToken, delay, time.Time{}, time.Now())
+	if err != nil {
+		return err
+	}
+	return dc.RequeueWithAnnotationsAndDeliveryFailed(ctx, annotations, false)
+}
+
+// DeferAt is like Defer but with an absolute delivery time, which must be in the future.
+// The x-opt-delivery-time annotation is set to deliveryTime (Unix milliseconds, rounded up).
+//
+// This is an experimental API, subject to change.
+func (dc *DeliveryContext) DeferAt(ctx context.Context, deferralToken string, deliveryTime time.Time) error {
+	annotations, err := buildDeferralAnnotations(dc.deferralSupported, deferralToken, 0, deliveryTime, time.Now())
+	if err != nil {
+		return err
+	}
+	return dc.RequeueWithAnnotationsAndDeliveryFailed(ctx, annotations, false)
+}
+
+// MaxDeferralTokenBytes is the maximum size, in UTF-8 bytes, of a deferral token.
+const MaxDeferralTokenBytes = 256
+
+var (
+	// ErrDeferralNotSupported is returned by Defer and DeferAt when the broker is older than RabbitMQ 4.4.
+	ErrDeferralNotSupported = errors.New("deferral tokens (x-opt-deferral-token) are not supported by this broker, they require RabbitMQ 4.4 or later")
+	// ErrInvalidDeferralToken is returned by Defer and DeferAt when the token is empty or longer than MaxDeferralTokenBytes.
+	ErrInvalidDeferralToken = errors.New("invalid deferral token")
+	// ErrInvalidDeferralTime is returned by Defer and DeferAt when the delay is not positive or the delivery time is not in the future.
+	ErrInvalidDeferralTime = errors.New("invalid deferral time")
+)
+
+// buildDeferralAnnotations validates the Defer/DeferAt arguments and builds the modified-outcome
+// annotations. If deliveryTime is the zero time the delay is used, otherwise deliveryTime is.
+// Nothing is settled here, so errors leave the message settleable.
+func buildDeferralAnnotations(supported bool, token string, delay time.Duration, deliveryTime time.Time, now time.Time) (amqp.Annotations, error) {
+	if !supported {
+		return nil, ErrDeferralNotSupported
+	}
+	if token == "" {
+		return nil, fmt.Errorf("%w: the token must not be empty", ErrInvalidDeferralToken)
+	}
+	if len(token) > MaxDeferralTokenBytes {
+		return nil, fmt.Errorf("%w: the token must be at most %d UTF-8 bytes, got %d", ErrInvalidDeferralToken, MaxDeferralTokenBytes, len(token))
+	}
+
+	var when time.Time
+	if deliveryTime.IsZero() {
+		if delay <= 0 {
+			return nil, fmt.Errorf("%w: the delay must be greater than zero", ErrInvalidDeferralTime)
+		}
+		when = now.Add(delay)
+	} else {
+		when = deliveryTime
+		if !when.After(now) {
+			return nil, fmt.Errorf("%w: the delivery time must be in the future", ErrInvalidDeferralTime)
+		}
+	}
+
+	// Round up to the next millisecond so the broker never sees a time that is not after now.
+	ms := when.UnixMilli()
+	if when.Nanosecond()%int(time.Millisecond) != 0 {
+		ms++
+	}
+	return amqp.Annotations{
+		"x-opt-delivery-time":  ms,
+		"x-opt-deferral-token": token,
+	}, nil
+}
+
 // ErrPreSettledMessageDisposed is returned by PreSettledDeliveryContext settlement methods:
 // the broker has already settled the delivery, so the application cannot accept/reject/release it.
 var ErrPreSettledMessageDisposed = errors.New("auto-settle on, message is already disposed")
@@ -252,6 +344,16 @@ func (dc *PreSettledDeliveryContext) DelayRetry(_ context.Context, _ time.Durati
 	return ErrPreSettledMessageDisposed
 }
 
+// Defer always returns ErrPreSettledMessageDisposed because the message is already settled by the broker.
+func (dc *PreSettledDeliveryContext) Defer(_ context.Context, _ string, _ time.Duration) error {
+	return ErrPreSettledMessageDisposed
+}
+
+// DeferAt always returns ErrPreSettledMessageDisposed because the message is already settled by the broker.
+func (dc *PreSettledDeliveryContext) DeferAt(_ context.Context, _ string, _ time.Time) error {
+	return ErrPreSettledMessageDisposed
+}
+
 // TimedOutDeliveryContext is the IDeliveryContext provided to DeliveryReleaseFunc when the broker
 // releases a delivery because the consumer did not settle it within the configured consumer timeout.
 // Only Accept() is valid; all other settlement methods return ErrDeliveryReleaseInvalidOperation.
@@ -296,6 +398,14 @@ func (t *TimedOutDeliveryContext) RequeueWithAnnotationsAndDeliveryFailed(_ cont
 }
 
 func (t *TimedOutDeliveryContext) DelayRetry(_ context.Context, _ time.Duration, _ bool) error {
+	return ErrDeliveryReleaseInvalidOperation
+}
+
+func (t *TimedOutDeliveryContext) Defer(_ context.Context, _ string, _ time.Duration) error {
+	return ErrDeliveryReleaseInvalidOperation
+}
+
+func (t *TimedOutDeliveryContext) DeferAt(_ context.Context, _ string, _ time.Time) error {
 	return ErrDeliveryReleaseInvalidOperation
 }
 
@@ -525,6 +635,8 @@ func (c *Consumer) Receive(ctx context.Context) (IDeliveryContext, error) {
 		message:          msg,
 		metricsCollector: c.connection.metricsCollector,
 		consumeCtx:       consumeCtx,
+
+		deferralSupported: c.connection.featuresAvailable.isDeferralTokenSupported(),
 	}, nil
 }
 

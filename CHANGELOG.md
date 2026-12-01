@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Added
+- Add `DeliveryContext.Defer(ctx, token, delay)` and `DeferAt(ctx, token, deliveryTime)` to requeue a message with a deferral token (`x-opt-deferral-token`) and a delivery time. Requires RabbitMQ 4.4+ and quorum queues; arguments are validated (token not empty and at most 256 UTF-8 bytes, delay/time in the future) and `ErrDeferralNotSupported` is returned on older brokers. Experimental API. Mirrors [rabbitmq-amqp-dotnet-client#197](https://github.com/rabbitmq/rabbitmq-amqp-dotnet-client/pull/197)
+
 ## [[1.6.0](https://github.com/rabbitmq/rabbitmq-amqp-go-client/releases/tag/v1.6.0)]
 
 ## 1.6.0 - 2026-11-16
