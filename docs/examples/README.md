@@ -2,7 +2,7 @@
 
 
 - [Getting Started](getting_started) - A simple example to get you started.
-- [Quorum single-active-consumer notification](qq_single_active_notification) - Quorum queue SAC: FLOW link-state `rabbitmq:active` via `ConsumerOptions.SingleActiveConsumerStateChanged` (RabbitMQ 4.3+). Mirrors the [.NET QQSingleActiveNotification example](https://github.com/rabbitmq/rabbitmq-amqp-dotnet-client/blob/main/docs/Examples/QQSingleActiveNotification/Program.cs).
+- [Quorum single-active-consumer notification](qq_single_active_notification) - Quorum queue SAC: FLOW link-state `rabbitmq:active` via `ConsumerOptions.SingleActiveConsumerStateChanged` (RabbitMQ 4.3+). 
 - [JMS queue](jms_queue) - Same flow as getting started, using `JMSQueueSpecification` (Tanzu RabbitMQ 4.3+).
 - [Delayed queue](delayed_queue) - Same flow as getting started, using `DelayedQueueSpecification` (Tanzu RabbitMQ 4.x).
 - [Reliable](reliable) - An example of how to deal with reconnections and error handling.
@@ -22,7 +22,7 @@
 - [Reject a message with a Reason](rejected_by_reason) - An example of reject with rejected-by and rejection reason (RabbitMQ 4.3+) 
 - [Quorum Queue Delayed Retry](qq_delayed_retry) - An example of redelivery on quorum queues (RabbitMQ 4.3+)
 - [Quorum Queue Delayed Retry - per-message delivery time](qq_delayed_retry_delivery_time) - An example of how to override the redelivery time per message using the `x-opt-delivery-time` annotation (RabbitMQ 4.3+)
-- [Quorum Queue Defer](qq_defer) - An example of how to requeue a message with a deferral token using `Defer` / `DeferAt` (`x-opt-deferral-token`, RabbitMQ 4.4+, experimental)
+- [Quorum Queue Defer](qq_defer) - An example of how to requeue a message with a deferral token using `Defer` / `DeferAt` (`x-opt-deferral-token`, RabbitMQ 4.4+)
 - [Quorum Queue Consumer Timeout](qq_consumer_timeout) - An example of quorum queue consumer timeouts (`x-consumer-timeout`) and how to handle the `OnDeliveryRelease` callback (RabbitMQ 4.3+)
 - [Publish Async](publish_async) - An example of how to use `PublishAsync` to send messages without blocking the caller while waiting for broker confirmation.
 - [OpenTelemetry Metrics](otel_metrics) - An example of how to configure OpenTelemetry metrics with a stdout exporter, showing connection, publisher, consumer, and message counts.
