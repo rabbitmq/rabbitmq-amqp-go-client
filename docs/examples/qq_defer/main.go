@@ -4,7 +4,6 @@
 // DeliveryContext.Defer requeues a message after a delay and parks it under a token
 // (x-opt-deferral-token). The token is readable on the redelivered message.
 // DeliveryContext.DeferAt does the same with an absolute delivery time.
-// This is an experimental API, subject to change.
 //
 // example path: https://github.com/rabbitmq/rabbitmq-amqp-go-client/tree/main/docs/examples/qq_defer/main.go
 

@@ -49,7 +49,7 @@
 //   - [Reject with Reason] — Rejecting messages with a reason (RabbitMQ 4.3+).
 //   - [Quorum Queue Delayed Retry] — Delayed redelivery on quorum queues (RabbitMQ 4.3+).
 //   - [Quorum Queue Delayed Retry per Message] — Per-message delivery time override (RabbitMQ 4.3+).
-//   - [Quorum Queue Defer] — Deferral tokens with Defer / DeferAt (RabbitMQ 4.4+, experimental).
+//   - [Quorum Queue Defer] — Deferral tokens with Defer / DeferAt (RabbitMQ 4.4+).
 //   - [Quorum Queue SAC Notification] — Single-active-consumer state notifications (RabbitMQ 4.3+).
 //   - [JMS Queue] — Using JMS queues (Tanzu RabbitMQ 4.3+).
 //   - [Delayed Queue] — Using delayed queues (Tanzu RabbitMQ 4.x+).

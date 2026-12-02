@@ -24,10 +24,8 @@ type IDeliveryContext interface {
 	RequeueWithAnnotationsAndDeliveryFailed(ctx context.Context, annotations amqp.Annotations, deliveryFailed bool) error // default true
 	DelayRetry(ctx context.Context, delay time.Duration, deliveryFailed bool) error
 	// Defer requeues the message after delay and parks it under a deferral token (RabbitMQ 4.4+, quorum queues).
-	// Experimental API, subject to change.
 	Defer(ctx context.Context, deferralToken string, delay time.Duration) error
 	// DeferAt requeues the message at deliveryTime and parks it under a deferral token (RabbitMQ 4.4+, quorum queues).
-	// Experimental API, subject to change.
 	DeferAt(ctx context.Context, deferralToken string, deliveryTime time.Time) error
 }
 
@@ -218,8 +216,6 @@ func (dc *DeliveryContext) DelayRetry(ctx context.Context, delay time.Duration, 
 // ErrDeferralNotSupported is returned.
 // Invalid arguments (ErrInvalidDeferralToken, ErrInvalidDeferralTime) are returned before the
 // message is settled, so it can still be settled afterwards.
-//
-// This is an experimental API, subject to change.
 func (dc *DeliveryContext) Defer(ctx context.Context, deferralToken string, delay time.Duration) error {
 	annotations, err := buildDeferralAnnotations(dc.deferralSupported, deferralToken, delay, time.Time{}, time.Now())
 	if err != nil {
@@ -230,8 +226,6 @@ func (dc *DeliveryContext) Defer(ctx context.Context, deferralToken string, dela
 
 // DeferAt is like Defer but with an absolute delivery time, which must be in the future.
 // The x-opt-delivery-time annotation is set to deliveryTime (Unix milliseconds, rounded up).
-//
-// This is an experimental API, subject to change.
 func (dc *DeliveryContext) DeferAt(ctx context.Context, deferralToken string, deliveryTime time.Time) error {
 	annotations, err := buildDeferralAnnotations(dc.deferralSupported, deferralToken, 0, deliveryTime, time.Now())
 	if err != nil {
