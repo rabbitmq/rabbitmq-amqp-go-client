@@ -15,7 +15,7 @@ readonly docker_network_name="$docker_name_prefix-network"
 declare -r rabbitmq_docker_name="$docker_name_prefix-rabbitmq"
 declare -r toxiproxy_docker_name="$docker_name_prefix-toxiproxy"
 
-if [[ ! -v GITHUB_ACTIONS ]]
+if [[ -z "${GITHUB_ACTIONS+x}" ]]
 then
     GITHUB_ACTIONS='false'
 fi
@@ -126,7 +126,7 @@ function get_rabbitmq_id
     local rabbitmq_docker_id
     rabbitmq_docker_id="$(docker inspect --format='{{.Id}}' "$rabbitmq_docker_name")"
     echo "[INFO] '$rabbitmq_docker_name' docker id is '$rabbitmq_docker_id'"
-    if [[ -v GITHUB_OUTPUT ]]
+    if [[ -n "${GITHUB_OUTPUT+x}" ]]
     then
         if [[ -f $GITHUB_OUTPUT ]]
         then
