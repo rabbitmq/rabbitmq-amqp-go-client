@@ -2,6 +2,8 @@ package rabbitmqamqp
 
 import (
 	"context"
+	"sync"
+
 	"github.com/Azure/go-amqp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -35,6 +37,23 @@ var _ = Describe("AMQP Environment Test", func() {
 
 		Expect(env.CloseConnections(context.Background())).To(BeNil())
 		Expect(len(env.Connections())).To(Equal(0))
+	})
+
+	It("Connections opened concurrently should get unique ids", func() {
+		env := NewEnvironment("amqp://", &AmqpConnOptions{Id: "my"})
+		const total = 10
+		var wg sync.WaitGroup
+		for range total {
+			wg.Go(func() {
+				defer GinkgoRecover()
+				_, err := env.NewConnection(context.Background())
+				Expect(err).To(BeNil())
+			})
+		}
+		wg.Wait()
+		Expect(env.Connections()).To(HaveLen(total))
+		Expect(env.CloseConnections(context.Background())).To(BeNil())
+		Expect(env.Connections()).To(BeEmpty())
 	})
 
 	It("Get new connection should connect to the one correct uri and fails the others", func() {
