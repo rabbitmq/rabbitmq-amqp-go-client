@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Azure/go-amqp"
+	"github.com/gorilla/websocket"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -169,6 +170,17 @@ var _ = Describe("AMQP connection Test", func() {
 			Expect(connection).To(BeNil())
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("failed to open TLS connection"))
+		})
+	})
+
+	Describe("AMQP over WebSocket TLS connection", func() {
+		It("should not modify the default WebSocket dialer", func() {
+			connection, err := Dial(context.Background(), "wss://127.0.0.1:1/ws", &AmqpConnOptions{
+				TLSConfig: &tls.Config{},
+			})
+			Expect(connection).To(BeNil())
+			Expect(err).To(HaveOccurred())
+			Expect(websocket.DefaultDialer.TLSClientConfig).To(BeNil())
 		})
 	})
 
