@@ -40,7 +40,7 @@ type Environment struct {
 	connections      sync.Map
 	endPoints        []Endpoint
 	EndPointStrategy TEndPointStrategy
-	nextConnectionId int32
+	nextConnectionId atomic.Int32
 	metricsCollector MetricsCollector
 }
 
@@ -90,7 +90,6 @@ func NewEnvironment(address string, connOptions *AmqpConnOptions, opts ...Enviro
 		connections:      sync.Map{},
 		endPoints:        []Endpoint{{Address: address, Options: connOptions}},
 		EndPointStrategy: envOpts.strategy,
-		nextConnectionId: 0,
 		metricsCollector: envOpts.metricsCollector,
 	}
 }
@@ -105,7 +104,6 @@ func NewClusterEnvironment(endPoints []Endpoint, opts ...EnvironmentOption) *Env
 		connections:      sync.Map{},
 		endPoints:        endPoints,
 		EndPointStrategy: envOpts.strategy,
-		nextConnectionId: 0,
 		metricsCollector: envOpts.metricsCollector,
 	}
 }
@@ -119,7 +117,6 @@ func NewClusterEnvironmentWithStrategy(endPoints []Endpoint, strategy TEndPointS
 		connections:      sync.Map{},
 		endPoints:        endPoints,
 		EndPointStrategy: strategy,
-		nextConnectionId: 0,
 		metricsCollector: DefaultMetricsCollector(),
 	}
 }
@@ -158,8 +155,7 @@ func (e *Environment) NewConnection(ctx context.Context) (*AmqpConnection, error
 		}
 
 		// here we use it to make each connection unique
-		atomic.AddInt32(&e.nextConnectionId, 1)
-		connection.amqpConnOptions.Id = fmt.Sprintf("%s_%d", connection.amqpConnOptions.Id, e.nextConnectionId)
+		connection.amqpConnOptions.Id = fmt.Sprintf("%s_%d", connection.amqpConnOptions.Id, e.nextConnectionId.Add(1))
 		e.connections.Store(connection.Id(), connection)
 
 		connection.refMap = &e.connections
