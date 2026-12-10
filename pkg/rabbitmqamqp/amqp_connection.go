@@ -556,7 +556,7 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 		}
 
 		// Create a WebSocket dialer
-		dialer := websocket.DefaultDialer
+		dialer := *websocket.DefaultDialer
 		if u.Scheme == "wss" && connOptions.TLSConfig != nil {
 			dialer.TLSClientConfig = connOptions.TLSConfig
 		}
