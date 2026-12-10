@@ -5,7 +5,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/Azure/go-amqp"
@@ -181,6 +184,20 @@ var _ = Describe("AMQP connection Test", func() {
 			Expect(connection).To(BeNil())
 			Expect(err).To(HaveOccurred())
 			Expect(websocket.DefaultDialer.TLSClientConfig).To(BeNil())
+		})
+	})
+
+	Describe("AMQP over WebSocket connection", func() {
+		It("should return an error when the AMQP handshake fails", func() {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil); err == nil {
+					_ = conn.Close()
+				}
+			}))
+			defer server.Close()
+
+			_, err := Dial(context.Background(), "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+			Expect(err).To(MatchError(ContainSubstring("failed to open AMQP over WebSocket connection")))
 		})
 	})
 
