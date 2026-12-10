@@ -573,6 +573,7 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 		azureConnection, err = amqp.NewConn(ctx, neConn, amqpLiteConnOptions)
 		if err != nil {
 			Error("Failed to open AMQP over WebSocket connection", "url", ExtractWithoutPassword(address), "error", err, "ID", connOptions.Id)
+			return fmt.Errorf("failed to open AMQP over WebSocket connection: %w", err)
 		}
 	} else {
 		azureConnection, err = amqp.Dial(ctx, address, amqpLiteConnOptions)
