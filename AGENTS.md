@@ -8,9 +8,10 @@ This is a Go client library for RabbitMQ 4.x that provides a wrapper around the 
 
 ## Key Dependencies
 
-- `github.com/Azure/go-amqp v1.5.1` - Core AMQP 1.0 implementation
+- `github.com/Azure/go-amqp` - Core AMQP 1.0 implementation
 - `github.com/google/uuid` - UUID generation
 - `github.com/golang-jwt/jwt/v5` - JWT token handling (for OAuth2)
+- `github.com/gorilla/websocket` - WebSocket transport
 - Testing: `github.com/onsi/ginkgo/v2` and `github.com/onsi/gomega`
 
 ## Project Structure
@@ -19,7 +20,7 @@ This is a Go client library for RabbitMQ 4.x that provides a wrapper around the 
 pkg/rabbitmqamqp/          # Main package with all client functionality
   - amqp_connection.go      # Connection management
   - amqp_consumer.go        # Consumer implementation
-  - amqp_publisher.go        # Publisher implementation
+  - amqp_publisher.go       # Publisher implementation
   - amqp_queue.go           # Queue operations
   - amqp_exchange.go        # Exchange operations
   - amqp_management.go      # Management API operations
@@ -31,7 +32,7 @@ pkg/rabbitmqamqp/          # Main package with all client functionality
   - converters.go           # Message conversion utilities
   - address.go              # Address parsing
   - uri.go                  # URI handling
-  - websocket_dialer.go     # WebSocket support
+  - transport_websocket.go  # WebSocket support
   - log.go                  # Logging utilities
   - life_cycle.go           # Lifecycle management
   - *_test.go               # Test files
@@ -58,7 +59,7 @@ docs/examples/             # Example code demonstrating usage
 - `Quorum` - Quorum queue type
 - `Classic` - Classic queue type
 - `Stream` - Stream queue type
-- `Jms` - JMS queue type // for rabbitmq tanzu 
+- `Jms` - JMS queue type // for rabbitmq tanzu
 - `Delayed` - Delayed queue type // for Tanzu RabbitMQ 4.3+
 
 ### Consumer Options
@@ -111,8 +112,10 @@ docs/examples/             # Example code demonstrating usage
 - Logging follows structured logging patterns with key-value pairs
 
 ### Examples
+
 - Example code is provided in the `docs/examples/` directory
 - Examples cover common use cases like publishing, consuming, RPC patterns, and management operations
+
 ## Testing
 
 - Tests use Ginkgo/Gomega framework
@@ -120,7 +123,6 @@ docs/examples/             # Example code demonstrating usage
 - Test utilities are in `test_utils.go`
 - Integration tests may require a running RabbitMQ instance
 - Use `make test` to run all tests
-
 
 ## Breaking Changes
 
