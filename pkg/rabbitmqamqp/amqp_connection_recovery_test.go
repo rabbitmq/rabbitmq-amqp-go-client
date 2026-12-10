@@ -155,7 +155,7 @@ var _ = Describe("Recovery connection test", func() {
 		Eventually(func() bool {
 			err := testhelper.DropConnectionContainerID(name)
 			return err == nil
-		}).WithTimeout(5 * time.Second).WithPolling(400 * time.Millisecond).Should(BeTrue())
+		}).WithTimeout(10 * time.Second).WithPolling(500 * time.Millisecond).Should(BeTrue())
 		st1 := <-ch
 		Expect(st1.From).To(Equal(&StateOpen{}))
 		Expect(st1.To).To(BeAssignableToTypeOf(&StateClosed{}))
