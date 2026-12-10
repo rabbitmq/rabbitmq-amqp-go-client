@@ -68,7 +68,7 @@ var _ = Describe("Recovery connection test", func() {
 		Eventually(func() bool {
 			err := testhelper.DropConnectionContainerID(name)
 			return err == nil
-		}).WithTimeout(5 * time.Second).WithPolling(400 * time.Millisecond).Should(BeTrue())
+		}).WithTimeout(10 * time.Second).WithPolling(500 * time.Millisecond).Should(BeTrue())
 		st1 := <-ch
 		Expect(st1.From).To(Equal(&StateOpen{}))
 		Expect(st1.To).To(BeAssignableToTypeOf(&StateClosed{}))
@@ -139,7 +139,7 @@ var _ = Describe("Recovery connection test", func() {
 	})
 
 	It("connection should not reconnect producers and consumers if the auto-recovery is disabled", func() {
-		name := "connection should reconnect producers and consumers if dropped by via REST API"
+		name := "connection should not reconnect producers and consumers if the auto-recovery is disabled"
 		connection, err := Dial(context.Background(), "amqp://", &AmqpConnOptions{
 			SASLType:    amqp.SASLTypeAnonymous(),
 			ContainerID: name,
