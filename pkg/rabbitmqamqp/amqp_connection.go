@@ -577,7 +577,7 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 	} else {
 		azureConnection, err = amqp.Dial(ctx, address, amqpLiteConnOptions)
 		if err != nil && (connOptions.TLSConfig != nil || uri.Scheme == AMQPS) {
-			Error("Failed to open TLS connection", fmt.Sprintf("%s://%s", uri.Scheme, uri.Host), err, "ID", connOptions.Id)
+			Error("Failed to open TLS connection", "url", fmt.Sprintf("%s://%s", uri.Scheme, uri.Host), "error", err, "ID", connOptions.Id)
 			return fmt.Errorf("failed to open TLS connection: %w", err)
 		}
 	}
@@ -588,18 +588,18 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 	a.properties = azureConnection.Properties()
 	err = a.featuresAvailable.ParseProperties(a.properties)
 	if err != nil {
-		Warn("Validate properties Error.", ExtractWithoutPassword(address), err)
+		Warn("Validate properties Error.", "url", ExtractWithoutPassword(address), "error", err)
 	}
 
 	if !a.featuresAvailable.is4OrMore {
-		Warn("The server version is less than 4.0.0", ExtractWithoutPassword(address), "ID", connOptions.Id)
+		Warn("The server version is less than 4.0.0", "url", ExtractWithoutPassword(address), "ID", connOptions.Id)
 	}
 
 	if !a.featuresAvailable.isRabbitMQ {
-		Warn("The server is not RabbitMQ", ExtractWithoutPassword(address))
+		Warn("The server is not RabbitMQ", "url", ExtractWithoutPassword(address))
 	}
 
-	Debug("Connected to", ExtractWithoutPassword(address), "ID", connOptions.Id)
+	Debug("Connected to", "url", ExtractWithoutPassword(address), "ID", connOptions.Id)
 	a.azureConnection = azureConnection
 	a.session, err = a.azureConnection.NewSession(ctx, nil)
 	if err != nil {
@@ -689,7 +689,7 @@ func (a *AmqpConnection) restartEntities() {
 
 		if err := publisher.createSender(ctx); err != nil {
 			atomic.AddInt32(&publisherFails, 1)
-			Error("Failed to restart publisher", "ID", publisher.Id(), "error", err, "ID", a.Id())
+			Error("Failed to restart publisher", "publisherID", publisher.Id(), "error", err, "ID", a.Id())
 		}
 		return true
 	})
@@ -702,7 +702,7 @@ func (a *AmqpConnection) restartEntities() {
 
 		if err := consumer.createReceiver(ctx); err != nil {
 			atomic.AddInt32(&consumerFails, 1)
-			Error("Failed to restart consumer", "ID", consumer.Id(), "error", err, "ID", a.Id())
+			Error("Failed to restart consumer", "consumerID", consumer.Id(), "error", err, "ID", a.Id())
 		}
 		return true
 	})
@@ -771,7 +771,7 @@ func (a *AmqpConnection) Close(ctx context.Context) error {
 
 	err := a.management.Close(ctx)
 	if err != nil {
-		Error("Failed to close management", "error:", err, "ID", a.Id())
+		Error("Failed to close management", "error", err, "ID", a.Id())
 	}
 	err = a.azureConnection.Close()
 	a.close()
