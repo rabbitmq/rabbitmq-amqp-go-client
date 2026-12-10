@@ -156,7 +156,7 @@ type AmqpConnection struct {
 	// address the actual address used to connect to the server, it is used for logging and for reconnection in case of unexpected connection closure.
 	address string
 	// session is the AMQP session used to create senders and receivers, it is created when the connection is opened and it is closed when the connection is closed.
-	session *amqp.Session
+	session atomic.Pointer[amqp.Session]
 	// the reference map is used to keep track of the connections
 	refMap *sync.Map
 
@@ -602,7 +602,7 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 
 	Debug("Connected to", "url", ExtractWithoutPassword(address), "ID", connOptions.Id)
 	a.azureConnection = azureConnection
-	a.session, err = a.azureConnection.NewSession(ctx, nil)
+	session, err := a.azureConnection.NewSession(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to open session, for the connection id:%s, error: %w", a.Id(), err)
 	}
@@ -626,6 +626,7 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 		// TODO close connection?
 		return err
 	}
+	a.session.Store(session)
 	Debug("Management interface opened", "ID", a.Id())
 
 	return nil

@@ -577,7 +577,7 @@ func (c *Consumer) createReceiver(ctx context.Context) error {
 		setDeliveryReleaseHandler(receiverOptions, c.options, c)
 	}
 
-	receiver, err := c.connection.session.NewReceiver(ctx, c.destinationAdd, receiverOptions)
+	receiver, err := c.connection.session.Load().NewReceiver(ctx, c.destinationAdd, receiverOptions)
 	if err != nil {
 		return err
 	}

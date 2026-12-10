@@ -119,7 +119,7 @@ func newPublisher(ctx context.Context, connection *AmqpConnection, destinationAd
 }
 
 func (m *Publisher) createSender(ctx context.Context) error {
-	sender, err := m.connection.session.NewSender(ctx, m.destinationAdd, createSenderLinkOptions(m.destinationAdd, m.linkName, AtLeastOnce))
+	sender, err := m.connection.session.Load().NewSender(ctx, m.destinationAdd, createSenderLinkOptions(m.destinationAdd, m.linkName, AtLeastOnce))
 	if err != nil {
 		return err
 	}
