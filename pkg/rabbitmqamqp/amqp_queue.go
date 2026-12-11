@@ -122,22 +122,19 @@ func newAmqpQueue(management *AmqpManagement, queueName string) *AmqpQueue {
 }
 
 func (a *AmqpQueue) validate() error {
-	if a.arguments["x-max-length-bytes"] != nil {
-		err := validatePositive("max length", a.arguments["x-max-length-bytes"].(int64))
-		if err != nil {
+	if v, ok := a.arguments["x-max-length-bytes"].(int64); ok {
+		if err := validatePositive("max length", v); err != nil {
 			return err
 		}
 	}
 
-	if a.arguments["x-max-length"] != nil {
-		err := validatePositive("max length", a.arguments["x-max-length"].(int64))
-		if err != nil {
+	if v, ok := a.arguments["x-max-length"].(int64); ok {
+		if err := validatePositive("max length", v); err != nil {
 			return err
 		}
 	}
-	if a.arguments["x-max-priority"] != nil {
-		err := validatePositive("max priority", a.arguments["x-max-priority"].(int64))
-		if err != nil {
+	if v, ok := a.arguments["x-max-priority"].(int64); ok {
+		if err := validatePositive("max priority", v); err != nil {
 			return err
 		}
 	}
