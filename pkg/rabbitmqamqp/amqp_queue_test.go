@@ -24,6 +24,14 @@ var _ = Describe("AMQP Queue test ", func() {
 		Expect(connection.Close(context.Background())).To(BeNil())
 	})
 
+	It("Purge of a missing queue should return an error and not panic", func() {
+		Expect(func() {
+			n, err := management.PurgeQueue(context.TODO(), generateName("purge-missing-queue"))
+			Expect(err).To(HaveOccurred())
+			Expect(n).To(BeZero())
+		}).NotTo(Panic())
+	})
+
 	It("AMQP Queue Declare With Response and Get/Delete should succeed", func() {
 		var queueName = generateName("AMQP Queue Declare With Response and Delete should succeed")
 		queueInfo, err := management.DeclareQueue(context.TODO(), &QuorumQueueSpecification{
