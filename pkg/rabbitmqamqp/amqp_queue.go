@@ -3,6 +3,7 @@ package rabbitmqamqp
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/Azure/go-amqp"
 )
@@ -186,7 +187,14 @@ func (a *AmqpQueue) Purge(ctx context.Context) (int, error) {
 	}
 
 	response, err := a.management.Request(ctx, amqp.Null{}, path, commandDelete, []int{responseCode200})
-	return int(response["message_count"].(uint64)), err
+	if err != nil {
+		return 0, err
+	}
+	count, ok := response["message_count"].(uint64)
+	if !ok {
+		return 0, fmt.Errorf("unexpected purge response: message_count is missing or has an invalid type: %v", response["message_count"])
+	}
+	return int(count), nil
 }
 
 func (a *AmqpQueue) Name(queueName string) {
