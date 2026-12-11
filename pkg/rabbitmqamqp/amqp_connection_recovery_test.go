@@ -3,6 +3,7 @@ package rabbitmqamqp
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/Azure/go-amqp"
@@ -174,6 +175,35 @@ var _ = Describe("Recovery connection test", func() {
 
 		err = connection.Close(context.Background())
 		Expect(err).NotTo(BeNil())
+	})
+
+	It("creating publishers while the connection recovers should not race on the session", func() {
+		name := "creating publishers while the connection recovers"
+		connection, err := Dial(context.Background(), "amqp://", &AmqpConnOptions{
+			SASLType:    amqp.SASLTypeAnonymous(),
+			ContainerID: name,
+			RecoveryConfiguration: &RecoveryConfiguration{
+				ActiveRecovery:           true,
+				BackOffReconnectInterval: 2 * time.Second,
+				MaxReconnectAttempts:     5,
+			},
+		})
+		Expect(err).To(BeNil())
+		ch := make(chan *StateChanged, 1)
+		connection.NotifyStatusChange(ch)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			defer GinkgoRecover()
+			keepOpeningPublishers(ctx, connection)
+		})
+
+		dropConnectionAndAwaitReconnectionByContainerID(name, ch)
+		cancel()
+		wg.Wait()
+
+		Expect(connection.Close(context.Background())).To(Succeed())
 	})
 
 	It("validate the Recovery connection parameters", func() {
@@ -1201,4 +1231,21 @@ func dropConnectionAndAwaitReconnectionByContainerID(containerID string, ch <-ch
 	Eventually(ch).Within(10 * time.Second).WithPolling(500 * time.Millisecond).WithOffset(1).
 		Should(Receive(&stateChange))
 	Expect(stateChange.To).To(Equal(&StateOpen{}))
+}
+
+// keepOpeningPublishers reuses one id so the entities tracker holds at most one publisher.
+func keepOpeningPublishers(ctx context.Context, connection *AmqpConnection) {
+	options := &PublisherOptions{Id: "publisher created during recovery"}
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		if publisher, err := connection.NewPublisher(ctx, nil, options); err == nil {
+			_ = publisher.Close(ctx)
+		}
+	}
 }
