@@ -120,6 +120,42 @@ var _ = Describe("AMQP connection Test", func() {
 		Expect(connection.Close(context.Background())).To(BeNil())
 	})
 
+	It("Entity tracker should not keep a consumer that failed to open", func() {
+		ctx := context.Background()
+		connection, err := Dial(ctx, "amqp://", &AmqpConnOptions{
+			SASLType: amqp.SASLTypeAnonymous()})
+		Expect(err).To(BeNil())
+
+		queueName := generateNameWithDateTime("Entity tracker should not keep a consumer that failed to open")
+		_, err = connection.Management().DeclareQueue(ctx, &ClassicQueueSpecification{Name: queueName})
+		Expect(err).To(BeNil())
+
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+		_, err = connection.NewConsumer(cancelled, queueName, &ConsumerOptions{Id: "my_id"})
+		Expect(err).NotTo(BeNil())
+		_, tracked := connection.entitiesTracker.consumers.Load("my_id")
+		Expect(tracked).To(BeFalse())
+
+		Expect(connection.Management().DeleteQueue(ctx, queueName)).To(BeNil())
+		Expect(connection.Close(ctx)).To(BeNil())
+	})
+
+	It("Entity tracker should not keep a publisher that failed to open", func() {
+		ctx := context.Background()
+		connection, err := Dial(ctx, "amqp://", &AmqpConnOptions{
+			SASLType: amqp.SASLTypeAnonymous()})
+		Expect(err).To(BeNil())
+
+		queueName := generateNameWithDateTime("Entity tracker should not keep a publisher that failed to open")
+		_, err = connection.NewPublisher(ctx, &QueueAddress{Queue: queueName}, &PublisherOptions{Id: "my_id"})
+		Expect(err).NotTo(BeNil())
+		_, tracked := connection.entitiesTracker.publishers.Load("my_id")
+		Expect(tracked).To(BeFalse())
+
+		Expect(connection.Close(ctx)).To(BeNil())
+	})
+
 	Describe("AMQP TLS connection should succeed with in different vhosts with Anonymous and External.", func() {
 		DescribeTable("TLS connection should success in different vhosts ", func(virtualHost string, sasl amqp.SASLType) {
 			// Load CA cert

@@ -107,11 +107,10 @@ func newPublisher(ctx context.Context, connection *AmqpConnection, destinationAd
 		inFlight:       make(chan struct{}, maxInFlight),
 		publishTimeout: publishTimeout,
 	}
-	connection.entitiesTracker.storeOrReplaceProducer(r)
-	err := r.createSender(ctx)
-	if err != nil {
+	if err := r.createSender(ctx); err != nil {
 		return nil, err
 	}
+	connection.entitiesTracker.storeOrReplaceProducer(r)
 
 	connection.metricsCollector.OpenPublisher()
 

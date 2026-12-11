@@ -523,11 +523,10 @@ func newConsumer(ctx context.Context, connection *AmqpConnection, destinationAdd
 		destinationAdd: destinationAdd,
 		id:             id}
 	r.currentOffset.Store(-1)
-	connection.entitiesTracker.storeOrReplaceConsumer(r)
-	err := r.createReceiver(ctx)
-	if err != nil {
+	if err := r.createReceiver(ctx); err != nil {
 		return nil, err
 	}
+	connection.entitiesTracker.storeOrReplaceConsumer(r)
 
 	// Record the consumer opening metric
 	connection.metricsCollector.OpenConsumer()
