@@ -2,10 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## [[1.6.1](https://github.com/rabbitmq/rabbitmq-amqp-go-client/releases/tag/v1.6.1)]
+
+## 1.6.1 - 2026-12-14
+- [Release 1.6.1](https://github.com/rabbitmq/rabbitmq-amqp-go-client/releases/tag/v1.6.1)
 
 ### Added
-- Add `DeliveryContext.Defer(ctx, token, delay)` and `DeferAt(ctx, token, deliveryTime)` to requeue a message with a deferral token (`x-opt-deferral-token`) and a delivery time. Requires RabbitMQ 4.4+ and quorum queues; arguments are validated (token not empty and at most 256 UTF-8 bytes, delay/time in the future) and `ErrDeferralNotSupported` is returned on older brokers.
+- Add `DeliveryContext.Defer(ctx, token, delay)` and `DeferAt(ctx, token, deliveryTime)` to requeue a message with a deferral token (`x-opt-deferral-token`) and a delivery time. Requires RabbitMQ 4.4+ and quorum queues; arguments are validated (token not empty and at most 256 UTF-8 bytes, delay/time in the future) and `ErrDeferralNotSupported` is returned on older brokers. By @Gsantomaggio in [#135](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/135)
+
+### Fixed
+- fix: return the error when the AMQP handshake over WebSocket fails by @alkmc in [#141](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/141)
+- fix: do not recover publishers and consumers that failed to open by @alkmc in [#143](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/143)
+- fix: data race on the connection ID counter in `Environment.NewConnection` by @alkmc in [#140](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/140)
+- fix: copy `websocket.DefaultDialer` instead of mutating it by @alkmc in [#139](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/139)
+- fix: use proper key-value pairs in log calls by @alkmc in [#142](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/142)
+- fix: prevent a data race on the session during recovery by @alkmc in [#147](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/147)
+- fix: return an error instead of panicking when purging a missing queue by @Gsantomaggio in [#148](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/148)
+
+### Changed
+- Fix CI setup script for bash 3.2 compatibility by @Gsantomaggio in [#138](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/138)
+- fix: wait longer for the management API in the recovery-disabled test by @alkmc in [#145](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/145)
+- fix: deflake connection recovery tests that wait on the management API by @alkmc in [#146](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/146)
+- docs: fix outdated file names and dependencies in AGENTS.md by @alkmc in [#144](https://github.com/rabbitmq/rabbitmq-amqp-go-client/pull/144)
 
 ## [[1.6.0](https://github.com/rabbitmq/rabbitmq-amqp-go-client/releases/tag/v1.6.0)]
 
