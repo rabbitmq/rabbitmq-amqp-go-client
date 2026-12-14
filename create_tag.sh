@@ -34,4 +34,4 @@ fi
 
 echo ""
 echo "Creating and pushing tag $tag"
-git tag -a -s -u $gpg_key -m "rabbitmq-amqp-go-client $tag" $tag && git push --tags
+git tag -a -s -m "rabbitmq-amqp-go-client $tag" $tag && git push --tags
