@@ -18,7 +18,7 @@ const StreamFilterValue = "x-stream-filter-value"
 
 // ClientVersion is the current version of this client library.
 // It is bumped on every release, see CHANGELOG.md.
-const ClientVersion = "1.10.1"
+const ClientVersion = "1.6.1"
 
 const (
 	responseCode200       = 200
