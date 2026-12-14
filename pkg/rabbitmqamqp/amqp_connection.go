@@ -602,10 +602,13 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 
 	Debug("Connected to", "url", ExtractWithoutPassword(address), "ID", connOptions.Id)
 	a.azureConnection = azureConnection
-	session, err := a.azureConnection.NewSession(ctx, nil)
+	session, err := a.openSessions(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to open session, for the connection id:%s, error: %w", a.Id(), err)
+		return err
 	}
+	a.session.Store(session)
+	Debug("Management interface opened", "ID", a.Id())
+
 	go func() {
 		<-azureConnection.Done()
 		{
@@ -621,16 +624,26 @@ func (a *AmqpConnection) open(ctx context.Context, address string, connOptions *
 
 	}()
 
-	err = a.management.Open(ctx, a)
-	if err != nil {
-		// TODO close connection?
-		return err
-	}
-	a.session.Store(session)
-	Debug("Management interface opened", "ID", a.Id())
-
 	return nil
 }
+
+// openSessions opens the session and the management links, closing the connection if either fails.
+func (a *AmqpConnection) openSessions(ctx context.Context) (session *amqp.Session, err error) {
+	defer func() {
+		if err != nil {
+			_ = a.azureConnection.Close()
+		}
+	}()
+	session, err = a.azureConnection.NewSession(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open session, for the connection id:%s, error: %w", a.Id(), err)
+	}
+	if err = a.management.Open(ctx, a); err != nil {
+		return nil, err
+	}
+	return session, nil
+}
+
 func (a *AmqpConnection) maybeReconnect() {
 	if !a.amqpConnOptions.RecoveryConfiguration.ActiveRecovery {
 		Info("Recovery is disabled, closing connection", "ID", a.Id())
