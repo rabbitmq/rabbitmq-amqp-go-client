@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://pkg.go.dev/github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp"><img src="https://pkg.go.dev/badge/github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp.svg" alt="Go Reference"></a>
   <a href="https://github.com/rabbitmq/rabbitmq-amqp-go-client/actions/workflows/build-test.yaml"><img src="https://github.com/rabbitmq/rabbitmq-amqp-go-client/actions/workflows/build-test.yaml/badge.svg" alt="Build"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0%20%2F%20MPL%202.0-blue" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"></a>
   <img src="https://img.shields.io/badge/RabbitMQ-4.x-FF6600?logo=rabbitmq&logoColor=white" alt="RabbitMQ 4.x">
 </p>
 
