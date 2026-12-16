@@ -148,6 +148,9 @@ type ConsumerOptions struct {
 	// ReceiverLinkName is the name of the AMQP receiver link. See IConsumerOptions.linkName.
 	ReceiverLinkName string
 	// InitialCredits is the number of credits issued to the receiver link. See IConsumerOptions.initialCredits.
+	// 0 means the default (256). A positive value enables automatic credit: credit is replenished
+	// as deliveries are settled. -1 enables manual credit: the consumer receives nothing until the
+	// application calls Consumer.IssueCredits; Consumer.Pause and Consumer.Unpause are available only in this mode.
 	InitialCredits int32
 	// The id of the consumer
 	Id string
@@ -367,6 +370,9 @@ type StreamConsumerOptions struct {
 	// ReceiverLinkName is the name of the AMQP receiver link. See IConsumerOptions.linkName.
 	ReceiverLinkName string
 	// InitialCredits is the number of credits issued to the receiver link. See IConsumerOptions.initialCredits.
+	// 0 means the default (256). A positive value enables automatic credit: credit is replenished
+	// as deliveries are settled. -1 enables manual credit: the consumer receives nothing until the
+	// application calls Consumer.IssueCredits; Consumer.Pause and Consumer.Unpause are available only in this mode.
 	InitialCredits int32
 	// The offset specification for the stream consumer
 	// see the interface implementations
