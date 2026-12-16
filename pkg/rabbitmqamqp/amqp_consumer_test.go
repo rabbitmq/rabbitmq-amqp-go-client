@@ -348,6 +348,71 @@ var _ = Describe("Consumer pause and unpause", func() {
 	}, SpecTimeout(time.Second*10))
 })
 
+var _ = Describe("Consumer manual credit", func() {
+	It("IssueCredits controls how many messages are delivered", func(ctx SpecContext) {
+		qName := CurrentSpecReport().LeafNodeText
+		c, err := declareQueueAndConnection(qName)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func(ctx SpecContext) { _ = c.Close(ctx) })
+
+		publishMessages(qName, 5)
+		consumer, err := c.NewConsumer(ctx, qName, &ConsumerOptions{InitialCredits: -1})
+		Expect(err).ToNot(HaveOccurred())
+
+		By("not receiving without credit")
+		rCtx, rCancel := context.WithTimeout(ctx, 300*time.Millisecond)
+		DeferCleanup(rCancel)
+		_, err = consumer.Receive(rCtx)
+		Expect(err).To(MatchError(context.DeadlineExceeded))
+
+		By("receiving exactly the issued credit")
+		Expect(consumer.IssueCredits(2)).To(Succeed())
+		for i := 0; i < 2; i++ {
+			dc, err := consumer.Receive(ctx)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(dc.Accept(ctx)).To(Succeed())
+		}
+	}, SpecTimeout(time.Second*10))
+
+	It("Pause and Unpause work in manual credit mode", func(ctx SpecContext) {
+		qName := CurrentSpecReport().LeafNodeText
+		c, err := declareQueueAndConnection(qName)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func(ctx SpecContext) { _ = c.Close(ctx) })
+
+		consumer, err := c.NewConsumer(ctx, qName, &ConsumerOptions{InitialCredits: -1})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(consumer.IssueCredits(1)).To(Succeed())
+		Expect(consumer.Pause(ctx)).To(Succeed())
+		publishMessages(qName, 3)
+
+		rCtx, rCancel := context.WithTimeout(ctx, 300*time.Millisecond)
+		DeferCleanup(rCancel)
+		_, err = consumer.Receive(rCtx)
+		Expect(err).To(MatchError(context.DeadlineExceeded))
+
+		Expect(consumer.Unpause(3)).To(Succeed())
+		for i := 0; i < 3; i++ {
+			dc, err := consumer.Receive(ctx)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(dc.Accept(ctx)).To(Succeed())
+		}
+	}, SpecTimeout(time.Second*10))
+
+	It("returns ErrManualCreditRequired with automatic credit", func(ctx SpecContext) {
+		qName := CurrentSpecReport().LeafNodeText
+		c, err := declareQueueAndConnection(qName)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func(ctx SpecContext) { _ = c.Close(ctx) })
+
+		consumer, err := c.NewConsumer(ctx, qName, &ConsumerOptions{InitialCredits: 10})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(consumer.IssueCredits(1)).To(MatchError(ErrManualCreditRequired))
+		Expect(consumer.Pause(ctx)).To(MatchError(ErrManualCreditRequired))
+		Expect(consumer.Unpause(1)).To(MatchError(ErrManualCreditRequired))
+	}, SpecTimeout(time.Second*10))
+})
+
 var _ = Describe("Consumer direct reply to", func() {
 	It("Queue address should be the same passed by the user", func() {
 		qName := generateNameWithDateTime("Queue address should be the same passed by the user")

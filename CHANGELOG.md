@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Added
+- Add `Consumer.IssueCredits`, `Consumer.Pause` and `Consumer.Unpause` for manual credit control (consumers created with `InitialCredits: -1`), `ErrManualCreditRequired`, and the `manual_credit` example. Closes [#150](https://github.com/rabbitmq/rabbitmq-amqp-go-client/issues/150)
+
 ## [[1.6.1](https://github.com/rabbitmq/rabbitmq-amqp-go-client/releases/tag/v1.6.1)]
 
 ## 1.6.1 - 2026-12-14

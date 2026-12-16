@@ -588,6 +588,8 @@ func (c *Consumer) createReceiver(ctx context.Context) error {
 	c.queue = receiver.Address()
 
 	c.receiver.Swap(receiver)
+	// the new link has fresh credit state: a previous pause does not apply to it.
+	c.state.Store(uint32(consumerStateRunning))
 	return nil
 }
 
@@ -654,6 +656,59 @@ func (c *Consumer) Close(ctx context.Context) error {
 // like direct-reply-to address. In other cases, it will return the queue address.
 func (c *Consumer) GetQueue() (string, error) {
 	return parseQueueAddress(c.queue)
+}
+
+// ErrManualCreditRequired is returned by Consumer.IssueCredits, Consumer.Pause and Consumer.Unpause
+// when the consumer was not created with manual credit (InitialCredits: -1).
+var ErrManualCreditRequired = errors.New("operation requires manual credit: create the consumer with InitialCredits set to -1")
+
+func (c *Consumer) manualCredit() bool {
+	c.optionsMu.RLock()
+	defer c.optionsMu.RUnlock()
+	return c.options != nil && c.options.initialCredits() < 0
+}
+
+// IssueCredits gives the broker credit for that many more deliveries on this link.
+// It allows the application to control the flow, for example to bound the bytes held
+// between Receive and settlement.
+//
+// The consumer must have been created with InitialCredits: -1 (manual credit),
+// otherwise ErrManualCreditRequired is returned. In manual mode a new consumer receives
+// no message until credit is issued.
+//
+// Recovery: when automatic recovery re-attaches the link, the new link starts with no credit
+// (the credit issued on the old link is lost) and the consumer is considered running (not paused).
+// The application is responsible for calling IssueCredits again after a recovery.
+func (c *Consumer) IssueCredits(credits uint32) error {
+	if !c.manualCredit() {
+		return ErrManualCreditRequired
+	}
+	return c.issueCredits(credits)
+}
+
+// Pause drains the credit of the link, so the broker stops sending new deliveries.
+// Deliveries already in flight can still arrive and must be settled as usual.
+// Calling Pause on a paused consumer is a no-op.
+//
+// The consumer must have been created with InitialCredits: -1 (manual credit),
+// otherwise ErrManualCreditRequired is returned.
+func (c *Consumer) Pause(ctx context.Context) error {
+	if !c.manualCredit() {
+		return ErrManualCreditRequired
+	}
+	return c.pause(ctx)
+}
+
+// Unpause issues the given credit again after Pause.
+// Calling Unpause on a consumer that is not paused is a no-op.
+//
+// The consumer must have been created with InitialCredits: -1 (manual credit),
+// otherwise ErrManualCreditRequired is returned.
+func (c *Consumer) Unpause(credits uint32) error {
+	if !c.manualCredit() {
+		return ErrManualCreditRequired
+	}
+	return c.unpause(credits)
 }
 
 // pause drains the credits of the receiver and stops issuing new credits.
