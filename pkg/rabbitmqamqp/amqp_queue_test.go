@@ -109,6 +109,33 @@ var _ = Describe("AMQP Queue test ", func() {
 
 	})
 
+	It("AMQP Queue Declare with non-int64 integer arguments should succeed", func() {
+		queueName := generateName("AMQP Queue Declare with non-int64 integer arguments should succeed")
+		queueInfo, err := management.DeclareQueue(context.TODO(), &ClassicQueueSpecification{
+			Name: queueName,
+			Arguments: map[string]any{
+				"x-max-length":       10,
+				"x-max-length-bytes": int32(1000),
+				"x-max-priority":     uint8(2),
+			},
+		})
+		Expect(err).To(BeNil())
+		Expect(queueInfo.Arguments()).To(HaveKeyWithValue("x-max-length", int64(10)))
+		Expect(queueInfo.Arguments()).To(HaveKeyWithValue("x-max-length-bytes", int32(1000)))
+		Expect(queueInfo.Arguments()).To(HaveKeyWithValue("x-max-priority", uint8(2)))
+
+		Expect(management.DeleteQueue(context.TODO(), queueName)).To(BeNil())
+	})
+
+	It("AMQP Queue Declare with a negative non-int64 integer argument should fail", func() {
+		queueName := generateName("AMQP Queue Declare with a negative non-int64 integer argument should fail")
+		_, err := management.DeclareQueue(context.TODO(), &ClassicQueueSpecification{
+			Name:      queueName,
+			Arguments: map[string]any{"x-max-length": -1},
+		})
+		Expect(err).To(Equal(ErrPreconditionFailed))
+	})
+
 	It("AMQP Declare Quorum Queue and Get/Delete should succeed", func() {
 		var queueName = generateName("AMQP Declare Quorum Queue and Delete should succeed")
 		// Quorum queue will ignore Exclusive and AutoDelete settings
