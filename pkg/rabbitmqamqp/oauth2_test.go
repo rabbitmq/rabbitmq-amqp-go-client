@@ -5,12 +5,12 @@ package rabbitmqamqp
 import (
 	"context"
 	"encoding/base64"
+	"math/rand"
+	"time"
+
 	"github.com/golang-jwt/jwt/v5"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	testhelper "github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/test-helper"
-	"math/rand"
-	"time"
 )
 
 const Base64Key = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH"
@@ -53,7 +53,7 @@ var _ = Describe("OAuth2 Tests", func() {
 
 	It("OAuth2 Connection should disconnect after the timeout", func() {
 
-		tokenString := token(time.Now().Add(time.Duration(1_000) * time.Millisecond))
+		tokenString := token(time.Now().Add(time.Duration(2_000) * time.Millisecond))
 		Expect(tokenString).NotTo(BeEmpty())
 
 		conn, err := Dial(context.TODO(), "amqp://localhost:5672",
@@ -69,21 +69,15 @@ var _ = Describe("OAuth2 Tests", func() {
 		Expect(err).To(BeNil())
 		Expect(conn).NotTo(BeNil())
 		ch := make(chan *StateChanged, 1)
-		go func() {
-			defer GinkgoRecover()
-			for statusChanged := range ch {
-				x := statusChanged.To.(*StateClosed)
-				Expect(x.GetError()).NotTo(BeNil())
-				Expect(x.GetError().Error()).To(ContainSubstring("credential expired"))
-			}
-		}()
-
 		conn.NotifyStatusChange(ch)
-		time.Sleep(1 * time.Second)
+		var statusChanged *StateChanged
+		Eventually(ch).WithTimeout(5 * time.Second).Should(Receive(&statusChanged))
+		Expect(statusChanged.To).To(BeAssignableToTypeOf(&StateClosed{}))
+		Expect(statusChanged.To.(*StateClosed).GetError()).To(MatchError(ContainSubstring("credential expired")))
 	})
 
 	It("OAuth2 Connection should be alive after token refresh", func() {
-		tokenString := token(time.Now().Add(time.Duration(1) * time.Second))
+		tokenString := token(time.Now().Add(time.Duration(2) * time.Second))
 		Expect(tokenString).NotTo(BeEmpty())
 
 		conn, err := Dial(context.TODO(), "amqp://localhost:5672",
@@ -99,18 +93,17 @@ var _ = Describe("OAuth2 Tests", func() {
 		Expect(err).To(BeNil())
 		Expect(conn).NotTo(BeNil())
 		time.Sleep(100 * time.Millisecond)
-		err = conn.RefreshToken(context.Background(), token(time.Now().Add(time.Duration(2500)*time.Millisecond)))
-		time.Sleep(1 * time.Second)
+		err = conn.RefreshToken(context.Background(), token(time.Now().Add(time.Duration(5000)*time.Millisecond)))
+		time.Sleep(2 * time.Second)
 		Expect(err).To(BeNil())
 		Expect(conn.Close(context.Background())).To(BeNil())
 	})
 
-	// this test is a bit flaky, it may fail if the connection is not closed in time
-	// that should mark as flakes
+	// this test is timing-dependent: it waits on the management API to drop and to list the connection
 
 	It("OAuth2 Connection should use the new token to reconnect", func() {
 		name := "oAuth2TestReconnect_" + time.Now().String()
-		startToken := token(time.Now().Add(time.Duration(1) * time.Second))
+		startToken := token(time.Now().Add(time.Duration(2) * time.Second))
 		connection, err := Dial(context.Background(), "amqp://", &AmqpConnOptions{
 			OAuth2Options: &OAuth2Options{
 				Token: startToken,
@@ -128,28 +121,11 @@ var _ = Describe("OAuth2 Tests", func() {
 		Expect(connection).NotTo(BeNil())
 		ch := make(chan *StateChanged, 1)
 		connection.NotifyStatusChange(ch)
-		newToken := token(time.Now().Add(time.Duration(10) * time.Second))
+		newToken := token(time.Now().Add(time.Duration(30) * time.Second))
 		Expect(connection.RefreshToken(context.Background(), newToken)).To(BeNil())
 		time.Sleep(1 * time.Second)
-		// here the token used during the connection (startToken) is expired
-		// the new token should be used to reconnect.
-		// The test is to validate that the client uses the new token to reconnect
-		// The RefreshToken requests a new token and updates the connection with the new token
-		Eventually(func() bool {
-			err := testhelper.DropConnectionContainerID(name)
-			return err == nil
-		}).WithTimeout(5 * time.Second).WithPolling(400 * time.Millisecond).Should(BeTrue())
-		st1 := <-ch
-		Expect(st1.From).To(Equal(&StateOpen{}))
-		Expect(st1.To).To(BeAssignableToTypeOf(&StateClosed{}))
-
-		time.Sleep(1 * time.Second)
-
-		// the connection should not be reconnected
-		Eventually(func() bool {
-			conn, err := testhelper.GetConnectionByContainerID(name)
-			return err == nil && conn != nil
-		}).WithTimeout(5 * time.Second).WithPolling(400 * time.Millisecond).Should(BeTrue())
+		// startToken expires before the client reconnects, so the reconnect only succeeds with the refreshed token
+		dropConnectionAndAwaitReconnectionByContainerID(name, ch)
 		Expect(connection.Close(context.Background())).To(BeNil())
 	})
 
