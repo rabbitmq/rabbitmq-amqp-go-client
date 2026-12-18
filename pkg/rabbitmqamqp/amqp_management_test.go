@@ -421,4 +421,21 @@ var _ = Describe("Management tests", func() {
 			Expect(management.validateResponseCode(404, []int{200, 404})).To(BeNil())
 		})
 	})
+
+	Context("before the management is opened", func() {
+		var management *AmqpManagement
+
+		BeforeEach(func() {
+			management = newAmqpManagement(TopologyRecoveryAllEnabled, newFeaturesAvailable())
+		})
+
+		It("Request returns ErrConnectionClosed", func() {
+			_, err := management.Request(context.Background(), amqp.Null{}, "/queues/test", commandGet, []int{responseCode200})
+			Expect(err).To(MatchError(ErrConnectionClosed))
+		})
+
+		It("Close returns nil", func() {
+			Expect(management.Close(context.Background())).To(Succeed())
+		})
+	})
 })

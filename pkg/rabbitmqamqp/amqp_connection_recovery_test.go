@@ -206,6 +206,43 @@ var _ = Describe("Recovery connection test", func() {
 		Expect(connection.Close(context.Background())).To(Succeed())
 	})
 
+	It("management keeps working when requests are issued while the connection recovers", func() {
+		name := "management requests while the connection recovers"
+		connection, err := Dial(context.Background(), "amqp://", &AmqpConnOptions{
+			SASLType:    amqp.SASLTypeAnonymous(),
+			ContainerID: name,
+			RecoveryConfiguration: &RecoveryConfiguration{
+				ActiveRecovery:           true,
+				BackOffReconnectInterval: 2 * time.Second,
+				MaxReconnectAttempts:     5,
+			},
+		})
+		Expect(err).To(BeNil())
+		ch := make(chan *StateChanged, 1)
+		connection.NotifyStatusChange(ch)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		var wg sync.WaitGroup
+		DeferCleanup(func() {
+			cancel()
+			wg.Wait()
+			Expect(connection.Close(context.Background())).To(Succeed())
+		})
+		wg.Go(func() {
+			defer GinkgoRecover()
+			keepQueryingQueueInfo(ctx, connection)
+		})
+
+		dropConnectionAndAwaitReconnectionByContainerID(name, ch)
+		cancel()
+		wg.Wait()
+
+		requestCtx, cancelRequest := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelRequest()
+		_, err = connection.Management().QueueInfo(requestCtx, "queue queried during recovery")
+		Expect(err).To(MatchError(ErrDoesNotExist))
+	})
+
 	It("validate the Recovery connection parameters", func() {
 
 		_, err := Dial(context.Background(), "amqp://", &AmqpConnOptions{
@@ -1247,5 +1284,20 @@ func keepOpeningPublishers(ctx context.Context, connection *AmqpConnection) {
 		if publisher, err := connection.NewPublisher(ctx, nil, options); err == nil {
 			_ = publisher.Close(ctx)
 		}
+	}
+}
+
+// keepQueryingQueueInfo gives every request its own context because a request cancelled midway leaves its reply behind for the next one.
+func keepQueryingQueueInfo(ctx context.Context, connection *AmqpConnection) {
+	tick := time.Tick(time.Millisecond)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+		}
+		requestCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, _ = connection.Management().QueueInfo(requestCtx, "queue queried during recovery")
+		cancel()
 	}
 }

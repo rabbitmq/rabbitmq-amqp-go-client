@@ -25,9 +25,7 @@ var ErrDoesNotExist = errors.New("does not exist")
 // query queue metadata and purge queue contents.
 // An AmqpManagement instance is obtained from an AmqpConnection via the Management() method.
 type AmqpManagement struct {
-	session   *amqp.Session
-	sender    *amqp.Sender
-	receiver  *amqp.Receiver
+	links     atomic.Pointer[managementLinks]
 	lifeCycle *LifeCycle
 	// Topology Recovery Options and Records are references from AmqpConnection
 	// to manage the topology recovery records.
@@ -42,33 +40,19 @@ type AmqpManagement struct {
 	featuresAvailable *featuresAvailable
 }
 
+// managementLinks is replaced as a whole on reconnect so a request never mixes links from two connections.
+type managementLinks struct {
+	session  *amqp.Session
+	sender   *amqp.Sender
+	receiver *amqp.Receiver
+}
+
 func newAmqpManagement(topologyRecovery TopologyRecoveryOptions, featuresAvailable *featuresAvailable) *AmqpManagement {
 	return &AmqpManagement{
 		lifeCycle:               NewLifeCycle(),
 		topologyRecoveryOptions: topologyRecovery,
 		featuresAvailable:       featuresAvailable,
 	}
-}
-
-func (a *AmqpManagement) ensureReceiverLink(ctx context.Context) error {
-	opts := createReceiverLinkOptions(managementNodeAddress, &managementOptions{}, AtMostOnce)
-	receiver, err := a.session.NewReceiver(ctx, managementNodeAddress, opts)
-	if err != nil {
-		return err
-	}
-	a.receiver = receiver
-	return nil
-}
-
-func (a *AmqpManagement) ensureSenderLink(ctx context.Context) error {
-	sender, err := a.session.NewSender(ctx, managementNodeAddress,
-		createSenderLinkOptions(managementNodeAddress, linkPairName, AtMostOnce))
-	if err != nil {
-		return err
-	}
-
-	a.sender = sender
-	return nil
 }
 
 // Open establishes the AMQP session and the management sender/receiver links.
@@ -79,13 +63,14 @@ func (a *AmqpManagement) Open(ctx context.Context, connection *AmqpConnection) e
 		return err
 	}
 
-	a.session = session
-	err = a.ensureSenderLink(ctx)
+	sender, err := session.NewSender(ctx, managementNodeAddress,
+		createSenderLinkOptions(managementNodeAddress, linkPairName, AtMostOnce))
 	if err != nil {
 		return err
 	}
 
-	err = a.ensureReceiverLink(ctx)
+	receiver, err := session.NewReceiver(ctx, managementNodeAddress,
+		createReceiverLinkOptions(managementNodeAddress, &managementOptions{}, AtMostOnce))
 	if err != nil {
 		return err
 	}
@@ -96,6 +81,7 @@ func (a *AmqpManagement) Open(ctx context.Context, connection *AmqpConnection) e
 	// some channels or I/O or something elsewhere
 	time.Sleep(time.Millisecond * 10)
 
+	a.links.Store(&managementLinks{session: session, sender: sender, receiver: receiver})
 	a.lifeCycle.SetState(&StateOpen{})
 	return ctx.Err()
 }
@@ -103,9 +89,13 @@ func (a *AmqpManagement) Open(ctx context.Context, connection *AmqpConnection) e
 // Close shuts down the management sender, receiver, and underlying AMQP session.
 // After Close returns, no further management operations can be performed on this instance.
 func (a *AmqpManagement) Close(ctx context.Context) error {
-	_ = a.sender.Close(ctx)
-	_ = a.receiver.Close(ctx)
-	err := a.session.Close(ctx)
+	links := a.links.Load()
+	if links == nil {
+		return nil
+	}
+	_ = links.sender.Close(ctx)
+	_ = links.receiver.Close(ctx)
+	err := links.session.Close(ctx)
 	a.lifeCycle.SetState(&StateClosed{})
 	return err
 }
@@ -148,12 +138,15 @@ func (a *AmqpManagement) request(ctx context.Context, id string, body any, path 
 
 	opts := &amqp.SendOptions{Settled: true}
 
-	err := a.sender.Send(ctx, amqpMessage, opts)
-	if err != nil {
+	links := a.links.Load()
+	if links == nil {
+		return nil, ErrConnectionClosed
+	}
+	if err := links.sender.Send(ctx, amqpMessage, opts); err != nil {
 		return make(map[string]any), err
 	}
 
-	msg, err := a.receiver.Receive(ctx, nil)
+	msg, err := links.receiver.Receive(ctx, nil)
 	if err != nil {
 		return make(map[string]any), err
 	}
@@ -170,8 +163,7 @@ func (a *AmqpManagement) request(ctx context.Context, id string, body any, path 
 		return make(map[string]any), fmt.Errorf("expected correlation id %s got %s", id, msg.Properties.CorrelationID)
 	}
 
-	err = a.receiver.AcceptMessage(ctx, msg)
-	if err != nil {
+	if err := links.receiver.AcceptMessage(ctx, msg); err != nil {
 		return nil, err
 	}
 
