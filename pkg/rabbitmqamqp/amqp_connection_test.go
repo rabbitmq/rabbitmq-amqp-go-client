@@ -237,4 +237,19 @@ var _ = Describe("AMQP connection Test", func() {
 		})
 	})
 
+	It("AMQP connection should close when the session does not open", func() {
+		azureConn, err := amqp.Dial(context.Background(), "amqp://", &amqp.ConnOptions{
+			HostName: "vhost:/",
+			SASLType: amqp.SASLTypeAnonymous(),
+		})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = azureConn.Close() })
+		conn := &AmqpConnection{azureConnection: azureConn, amqpConnOptions: &AmqpConnOptions{}}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, err = conn.openSessions(ctx)
+		Expect(err).To(MatchError(context.Canceled))
+		Expect(azureConn.Done()).To(BeClosed())
+	})
+
 })
